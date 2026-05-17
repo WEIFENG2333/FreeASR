@@ -1,14 +1,16 @@
 package format
 
-import "encoding/json"
+import (
+	"bytes"
+	"encoding/json"
+)
 
 // FormatJSON returns OpenAI-compatible JSON output.
 func FormatJSON(r *Result) string {
 	out := struct {
 		Text string `json:"text"`
 	}{Text: r.Text}
-	data, _ := json.Marshal(out)
-	return string(data)
+	return marshalNoEscape(out)
 }
 
 // FormatVerboseJSON returns OpenAI-compatible verbose JSON output.
@@ -32,6 +34,31 @@ func FormatVerboseJSON(r *Result) string {
 	if out.Segments == nil {
 		out.Segments = []Segment{}
 	}
-	data, _ := json.MarshalIndent(out, "", "  ")
-	return string(data)
+	return marshalIndentNoEscape(out)
+}
+
+func marshalNoEscape(v any) string {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(v)
+	// Encode adds a trailing newline, trim it
+	b := buf.Bytes()
+	if len(b) > 0 && b[len(b)-1] == '\n' {
+		b = b[:len(b)-1]
+	}
+	return string(b)
+}
+
+func marshalIndentNoEscape(v any) string {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	_ = enc.Encode(v)
+	b := buf.Bytes()
+	if len(b) > 0 && b[len(b)-1] == '\n' {
+		b = b[:len(b)-1]
+	}
+	return string(b)
 }
