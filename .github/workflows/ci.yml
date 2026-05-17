@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+
+      - name: Install system deps (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libopus-dev libopusfile-dev ffmpeg
+
+      - name: Install system deps (macOS)
+        if: runner.os == 'macOS'
+        run: brew install opus opusfile ffmpeg pkg-config
+
+      - name: Run tests
+        run: go test ./... -race -count=1 -timeout=60s
+
+      - name: Build
+        run: go build -o freeasr .
+
+      - name: Smoke test
+        run: ./freeasr version
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+
+      - name: Install system deps
+        run: sudo apt-get update && sudo apt-get install -y libopus-dev libopusfile-dev
+
+      - name: Build binary
+        run: go build -ldflags="-s -w" -o freeasr .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: freeasr-linux-amd64
+          path: freeasr
